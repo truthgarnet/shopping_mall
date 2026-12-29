@@ -106,4 +106,19 @@ public class OrderValidationTest {
     }
     
         
+    @Test
+    public void not_found_404() throws Exception {
+        // given
+        String body = """
+                {"items": [{"productSeq": 1, "quantity": 5}]}
+                """;
+        
+        ErrorCode errorCode = ErrorCode.NOT_FOUND;
+        
+        // when
+        mockMvc.perform(post("/orderss").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value(errorCode.getCode()))
+                .andExpect(jsonPath("$.message").value(errorCode.getMessage()));
+    }
 }
