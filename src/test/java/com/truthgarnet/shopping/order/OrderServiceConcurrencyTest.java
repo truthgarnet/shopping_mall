@@ -79,7 +79,7 @@ public class OrderServiceConcurrencyTest {
 
         Assertions.assertAll(
             () -> Assertions.assertEquals(1, success.get()), // 1번 성공
-            () -> Assertions.assertEquals(999, outOfStockCount.get()), // 999번 실패
+            () -> Assertions.assertEquals(999, outOfStockCount.get()), // 999번 재고부족 예외
             () -> Assertions.assertEquals(0, finalProductEntity.getStock()) // 재고량
         );
     }
@@ -121,6 +121,12 @@ public class OrderServiceConcurrencyTest {
                     outOfStockCount.incrementAndGet();
                 } catch (Exception e) {
                     fail.incrementAndGet();
+                    
+                    Throwable root = e;
+                    while (root.getCause() != null) {
+                        System.out.println("[예외] " + e.getClass().getName()
+                            + "/ [원인] " + root.getMessage());
+                    }
                 }
                 finally {
                     latch.countDown();
@@ -138,7 +144,7 @@ public class OrderServiceConcurrencyTest {
 
         Assertions.assertAll(
             () -> Assertions.assertEquals(1, success.get()), // 1번 성공
-            () -> Assertions.assertEquals(999, outOfStockCount.get()), // 999번 실패
+            () -> Assertions.assertEquals(999, outOfStockCount.get()), // 999번 재고부족 예외
             () -> Assertions.assertEquals(0, finalProductEntity.getStock()) // 재고량
         );
     }
