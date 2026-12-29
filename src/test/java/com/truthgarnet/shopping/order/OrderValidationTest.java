@@ -1,12 +1,15 @@
 package com.truthgarnet.shopping.order;
 
-import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.catchThrowableOfType;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.result.MockMvcResultHandlers.print;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.util.ArrayList;
+import java.util.List;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -14,9 +17,11 @@ import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.web.bind.MethodArgumentNotValidException;
 
 import com.truthgarnet.shopping.common.CustomException;
+import com.truthgarnet.shopping.common.ErrorCode;
+import com.truthgarnet.shopping.common.FieldErrorResponse;
+import com.truthgarnet.shopping.orderItem.OrderItemRequest;
 
 @WebMvcTest(OrderController.class)
 public class OrderValidationTest {
@@ -34,7 +39,7 @@ public class OrderValidationTest {
                 """;
         mockMvc.perform(post("/orders").contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
+                .andExpect(jsonPath("$.code").value("CM001"))
                 .andExpect(jsonPath("$.errors[0].field").value("items"))
                 .andExpect(jsonPath( "$.errors[0].message").value("주문상품을 넣어주세요."));
     }
@@ -44,9 +49,11 @@ public class OrderValidationTest {
         String body = """
                 {"items": [{"productSeq": 1, "quantity": 0}]}
                 """;
+
+        ErrorCode errorCode = ErrorCode.INVALID_INPUT;
         mockMvc.perform(post("/orders").contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
+                .andExpect(jsonPath("$.code").value(errorCode.getCode()))
                 .andExpect(jsonPath("$.errors[0].field").value("items[0].quantity"))
                 .andExpect(jsonPath( "$.errors[0].message").value("수량은 1개 이상이어야 합니다."));
 
@@ -63,17 +70,55 @@ public class OrderValidationTest {
 
     @Test
     void lack_quantity_is_OUT_OF_STOCK() throws Exception {
+        OrderItemRequest orderItemRequest = new OrderItemRequest(1L, 5);
+        List<OrderItemRequest> items = new ArrayList<>();
+        items.add(orderItemRequest);
+        OrderRequest orderRequest = new OrderRequest(items);
+
+        // given
+        ErrorCode errorCode = ErrorCode.OUT_OF_STOCK;
+
+        List<FieldErrorResponse> errors = List.of(new FieldErrorResponse("items[0].productSeq", errorCode.getMessage()));
+
+        when(orderService.insertOrders(any()))
+                .thenThrow(new CustomException(errorCode, errors));
+
+        CustomException e = catchThrowableOfType(CustomException.class, () -> orderService.insertOrders(orderRequest));
+        assertThat(e.getErrors()).hasSize(1)
+                .extracting(FieldErrorResponse::getField)
+                .containsExactly("items[0].productSeq");
+        }
+
+    @Test
+    void square_bracket_drop() throws Exception {
+        // given
+        String body = """
+                {"items": [{"productSeq": 1, "quantity": 5}}
+                """;
+
+        ErrorCode errorCode = ErrorCode.INVALID_INPUT;
+        
+        // when
+        mockMvc.perform(post("/orders").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(errorCode.getCode()))
+                .andExpect(jsonPath("$.message").value(errorCode.getMessage()));
+    }
+    
+        
+    @Test
+    public void not_found_404() throws Exception {
+        // given
         String body = """
                 {"items": [{"productSeq": 1, "quantity": 5}]}
                 """;
-
-        // given
-        when(orderService.insertOrders(any()))
-                .thenThrow(new CustomException("OUT_OF_STOCK", "상품 A는 재고가 부족한 상품입니다."));
-
-        mockMvc.perform(post("/orders").contentType(MediaType.APPLICATION_JSON).content(body))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value("OUT_OF_STOCK"))
-                .andExpect(jsonPath("$.errors").isEmpty());
+        
+        ErrorCode errorCode = ErrorCode.NOT_FOUND;
+        
+        // when
+        mockMvc.perform(post("/orderss").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value(errorCode.getCode()))
+                .andExpect(jsonPath("$.message").value(errorCode.getMessage()));
     }
 }

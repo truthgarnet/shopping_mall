@@ -24,7 +24,7 @@
 | 프레임워크 | Spring Boot 4.2.0-SNAPSHOT |
 | 데이터 접근 | Spring Data JPA (Hibernate) |
 | 웹 | Spring Web MVC, Bean Validation |
-| DB | H2 (기본), MariaDB (성능 측정용) |
+| DB | MariaDB (기본), H2 (주문 서비스 테스트) |
 | 빌드 | Maven (`mvnw`) |
 | 기타 | Lombok, DevTools |
 
@@ -36,19 +36,16 @@
 > 설정 파일(`application.properties`)이 프로젝트 루트에 있으므로
 > **반드시 프로젝트 루트에서 실행**해야 합니다.
 
-### 기본 실행 (H2 인메모리)
+### 기본 실행 (MariaDB)
+
+`127.0.0.1:3306`의 `shopping_mall` DB에 `root`로 접속합니다.
+`.env.example`을 `.env`로 복사하고 `DB_PASSWORD`를 채워주세요.
 
 ```bash
 ./mvnw spring-boot:run
 ```
 
-| 항목 | 값 |
-|---|---|
-| 포트 | 9091 |
-| DB | `jdbc:h2:mem:testdb` |
-| H2 콘솔 | http://localhost:9091/h2-console |
-
-애플리케이션이 뜰 때마다 테이블이 새로 생성되고(`ddl-auto=create`), 종료하면 데이터가 사라집니다.
+포트는 9091입니다. 애플리케이션이 뜰 때마다 테이블이 새로 생성됩니다(`ddl-auto=create`).
 
 ### 테스트
 
@@ -56,7 +53,12 @@
 ./mvnw test
 ```
 
-SQL, 트랜잭션 경계, 커넥션 풀 상태가 로그로 출력됩니다.
+> `OrderServiceTest`는 H2를 사용하고 `OrderValidationTest`는 DB가 필요 없습니다.
+> 나머지 테스트는 설정 파일의 DB에 접속하며 **테이블을 새로 만듭니다.**
+
+```bash
+./mvnw test -Dtest=OrderServiceTest,OrderValidationTest
+```
 
 ### MySQL(MariaDB) 로 실행
 
@@ -109,11 +111,26 @@ CLAUDE.md       학습 방식 가이드
 | [2026-09-02](docs/journal/2026-09-02.md) | `@OneToMany` vs FK 필드, `GenerationType` 전략 |
 | [2026-09-03](docs/journal/2026-09-03.md) | `@Transactional` 적용 범위, 롤백 정책, 프록시와 CGLIB |
 | [2026-09-04](docs/journal/2026-09-04.md) | `@Transactional` import, `@NoArgsConstructor`, `record` |
+| [2026-09-05](docs/journal/2026-09-05.md) | `@Valid` 요청 검증 |
+| [2026-09-07](docs/journal/2026-09-07.md) | 동시성과 격리 수준 |
+| [2026-09-08](docs/journal/2026-09-08.md) | 비관적 락, 락 순서, 트랜잭션 프록시 |
+| [2026-09-09](docs/journal/2026-09-09.md) | 락 성능 측정, 커넥션 풀 |
+| [2026-09-14](docs/journal/2026-09-14.md) | 예외 처리, 에러 응답 구조 |
+| [2026-09-16](docs/journal/2026-09-16.md) | 없는 상품 예외 처리 |
+| [2026-09-17](docs/journal/2026-09-17.md) | 생성자 주입, SLF4J 자리표시자 |
+| [2026-09-20](docs/journal/2026-09-20.md) | 커스텀 에러 코드 설계 |
+| [2026-09-21](docs/journal/2026-09-21.md) | `feat`, `fix`, `refactor` 구분 |
+| [2026-09-27](docs/journal/2026-09-27.md) | `Exception` 핸들러, 상태 코드 |
+| [2026-09-28](docs/journal/2026-09-28.md) | 예외의 HTTP 상태 코드 |
+| [2026-12-29](docs/journal/2026-12-29.md) | 표준 예외 응답 통일, 로그 레벨, 중복 상품 재고 버그 |
 
 ## 진행 상황
 
 - [x] 주문 생성 API (재고 차감, DTO 응답)
 - [x] `@Transactional` 적용 및 롤백 검증 테스트
 - [x] 반복 조회 vs `IN` 절 일괄 조회 성능 비교 (H2 / MariaDB)
-- [ ] 동시성 제어 — 재고 차감 시 lost update 재현 후 락 적용
+- [x] 요청 검증과 에러 응답 형식 통일 (`ErrorCode`, 4xx/5xx 로그)
+- [x] 같은 상품 중복 주문 시 재고 초과 판매 수정
+- [x] 동시성 제어 — 재고 차감 시 lost update 재현 후 비관적 락 적용
+- [ ] 동시성 테스트 재확인, 조건부 `UPDATE`와 비교
 - [ ] 부하 테스트 — RPS 를 올려가며 병목 지점 확인
