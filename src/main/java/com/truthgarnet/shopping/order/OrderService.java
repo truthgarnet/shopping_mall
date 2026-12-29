@@ -2,10 +2,12 @@ package com.truthgarnet.shopping.order;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -131,13 +133,19 @@ public class OrderService {
 
     @Transactional
      public OrderResponse insertOrdersWithConditionalUpdate(OrderRequest orderRequest) {
+        // 0-0. 상품 seq 순서 오름차순 (데드락 방지)
         List<OrderItemRequest> items = orderRequest.getItems();
+
         List<Long> productSeqs = items.stream().map(item -> (item.getProductSeq())).collect(Collectors.toList());
+        List<Integer> sortedIndexes = IntStream.range(0, items.size())  
+            .boxed()
+            .sorted(Comparator.comparing(i -> items.get(i).getProductSeq()))   // [1, 0]
+            .toList();
 
         // 0-1. product 재고 차감
         List<FieldErrorResponse> outOfErrors = new ArrayList<>();
-        for (int i = 0; i < orderRequest.getItems().size(); i++) {
-            OrderItemRequest orderItem = orderRequest.getItems().get(i);
+        for (int i : sortedIndexes) {
+            OrderItemRequest orderItem = items.get(i);
             
             int success = productRepository.decreaseStock(orderItem.getProductSeq(), orderItem.getQuantity());
             if (success == 0) {
