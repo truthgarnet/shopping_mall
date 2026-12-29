@@ -74,9 +74,14 @@ public class OrderServiceConcurrencyTest {
 
         System.out.println("속도 조회: " + (end - start) / 1_000_000.0 + "ms");
         System.out.println("그 외 예외" + fail);
-        Assertions.assertEquals(1, success.get());
-        
-        Assertions.assertEquals(999, outOfStockCount.get());
+
+        ProductEntity finalProductEntity = productRepository.findByProductSeq(saveProduct.getProductSeq()).get();
+
+        Assertions.assertAll(
+            () -> Assertions.assertEquals(1, success.get()), // 1번 성공
+            () -> Assertions.assertEquals(999, outOfStockCount.get()), // 999번 실패
+            () -> Assertions.assertEquals(0, finalProductEntity.getStock()) // 재고량
+        );
     }
     
 }
