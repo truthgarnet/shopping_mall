@@ -9,6 +9,7 @@ import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
 import org.springframework.boot.test.context.SpringBootTest;
 
 import com.truthgarnet.shopping.common.CustomException;
@@ -20,6 +21,7 @@ import com.truthgarnet.shopping.product.ProductEntity;
 import com.truthgarnet.shopping.product.ProductRepository;
 
 @SpringBootTest
+@AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.ANY)
 public class OrderServiceTest {
 
     @Autowired
@@ -104,5 +106,24 @@ public class OrderServiceTest {
         assertThat(e.getErrors()).hasSize(1)
                 .extracting(FieldErrorResponse::getField)
                 .containsExactly("items[1].productSeq");
+    }
+
+    
+    @Test
+    public void inserDuplicationfStockErrors() {
+        // when 중복 주문 요청을 만든다.
+        OrderItemRequest itemA = new OrderItemRequest(saveProductsSeq.get(0), 6);
+        List<OrderItemRequest> oRequests = List.of(itemA, itemA);
+        OrderRequest orderRequest = new OrderRequest(oRequests);
+
+        // then
+        CustomException e = catchThrowableOfType(CustomException.class, () -> orderService.insertOrders(orderRequest));
+        assertThat(e.getCode()).isEqualTo(ErrorCode.OUT_OF_STOCK.getCode());
+        assertThat(e.getErrors()).hasSize(1)
+                .extracting(FieldErrorResponse::getField)
+                .containsExactly("items[1].productSeq");
+
+        Optional<ProductEntity> productA = productRepository.findById(itemA.getProductSeq());
+        assertThat(productA.get().getStock()).isEqualTo(10);
     }
 }
