@@ -56,6 +56,12 @@ public class GlobalExceptionalHandler extends ResponseEntityExceptionHandler {
 
         ErrorResponse errorResponse = new ErrorResponse(errors, errorCode.getCode(), errorCode.getMessage());
 
+        if (statusCode.is4xxClientError()) {
+            log.warn("존재하지 않는 경로: {}", request.getDescription(false));
+        } else {
+            log.error("에러 발생: ", ex);
+        }
+
         return new ResponseEntity<>(errorResponse, statusCode);
     }
 
