@@ -1,6 +1,6 @@
 # 에러 코드 규칙
 
-`CustomException`이 클라이언트에게 내려주는 `code` 값의 규칙이다.
+에러 응답으로 클라이언트에게 내려주는 `code` 값의 규칙이다.
 enum 정의는 `src/main/java/com/truthgarnet/shopping/common/ErrorCode.java`에 있다.
 
 ## 형식
@@ -38,9 +38,13 @@ enum 정의는 `src/main/java/com/truthgarnet/shopping/common/ErrorCode.java`에
 
 | 코드 | enum | HttpStatus | 의미 |
 |------|------|------------|------|
-| `CM001` | `INVALID_INPUT` | 400 Bad Request | 요청 본문의 유효성 검증 실패 (`@Valid`) |
+| `CM001` | `INVALID_INPUT` | 400 Bad Request ※ | 요청이 잘못됨. 유효성 검증 실패(`@Valid`), 깨진 JSON, 404를 제외한 그 밖의 4xx |
+| `CM002` | `INTERNAL_SERVER_ERROR` | 500 Internal Server Error ※ | 서버에서 발생한 문제 (5xx) |
+| `CM003` | `NOT_FOUND` | 404 Not Found | 요청한 주소가 없음 |
 | `PD001` | `PRODUCT_NOT_FOUND` | 400 Bad Request | 요청한 상품이 존재하지 않음 |
 | `OD001` | `OUT_OF_STOCK` | 409 Conflict | 주문 수량이 재고보다 많음 |
+
+※ Spring 표준 예외는 `GlobalExceptionalHandler.handleExceptionInternal`에서 처리하며, 이때는 enum의 값이 아니라 Spring이 정한 상태 코드(405, 415, 503 등)로 응답한다.
 
 ## 결번 목록
 
