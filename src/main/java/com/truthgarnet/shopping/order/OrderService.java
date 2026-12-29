@@ -131,16 +131,27 @@ public class OrderService {
 
     @Transactional
      public OrderResponse insertOrdersWithConditionalUpdate(OrderRequest orderRequest) {
-        // 0. '락 없이' product 조회
         List<OrderItemRequest> items = orderRequest.getItems();
         List<Long> productSeqs = items.stream().map(item -> (item.getProductSeq())).collect(Collectors.toList());
 
+        // 0-1. product 재고 차감
+        List<FieldErrorResponse> outOfErrors = new ArrayList<>();
+        for (int i = 0; i < orderRequest.getItems().size(); i++) {
+            OrderItemRequest orderItem = orderRequest.getItems().get(i);
+            
+            int success = productRepository.decreaseStock(orderItem.getProductSeq(), orderItem.getQuantity());
+            if (success == 0) {
+                outOfErrors.add(new FieldErrorResponse("items[" + i + "].productSeq",
+                    ErrorCode.OUT_OF_STOCK.getMessage()));
+            }
+        }
+
         List<ProductEntity> products = productRepository.findAllById(productSeqs);
 
-        // 0-1. 상품이 없는 경우 로그 처리
+        // 0-2. 상품이 없는 경우 로그 처리
         Set<Long> existsSeqs = products.stream().map(ProductEntity::getProductSeq).collect(Collectors.toSet());
 
-        // 0-1-1. 존재하지 않는 상품 에러 처리
+        // 0-3. 존재하지 않는 상품 에러 처리
         List<FieldErrorResponse> notFoundErrors = new ArrayList<>();
         for (int i = 0; i < items.size(); i++) {
             Long seq = items.get(i).getProductSeq();
@@ -156,26 +167,13 @@ public class OrderService {
             throw new CustomException(ErrorCode.PRODUCT_NOT_FOUND, notFoundErrors);
         }
 
-        Map<Long, ProductEntity> productMap = products.stream()
-                .collect(Collectors.toMap(
-                        ProductEntity::getProductSeq, product -> product));
-
-        // 0-2. product 재고 검증
-        List<FieldErrorResponse> outOfErrors = new ArrayList<>();
-        for (int i = 0; i < orderRequest.getItems().size(); i++) {
-            OrderItemRequest orderItem = orderRequest.getItems().get(i);
-            
-            int success = productRepository.decreaseStock(orderItem.getProductSeq(), orderItem.getQuantity());
-            if (success == 0) {
-                outOfErrors.add(new FieldErrorResponse("items[" + i + "].productSeq",
-                    ErrorCode.OUT_OF_STOCK.getMessage()));
-            }
-        }
-
         if (!outOfErrors.isEmpty()) {
             throw new CustomException(ErrorCode.OUT_OF_STOCK, outOfErrors);
         }
 
+        Map<Long, ProductEntity> productMap = products.stream()
+                .collect(Collectors.toMap(
+                        ProductEntity::getProductSeq, product -> product));
    
         // 1. order 생성
         OrderEntity orderEntity = new OrderEntity();
