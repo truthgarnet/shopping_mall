@@ -64,16 +64,21 @@ public class OrderService {
                 .collect(Collectors.toMap(
                         ProductEntity::getProductSeq, product -> product));
 
-        // 0-2. product 재고 빼기
+        Map<Long, Integer> remainingStockMap = products.stream()
+                .collect(Collectors.toMap(ProductEntity::getProductSeq, ProductEntity::getStock));
+
+        // 0-2. product 재고 검증
         List<FieldErrorResponse> outOfErrors = new ArrayList<>();
         for (int i = 0; i < orderRequest.getItems().size(); i++) {
             OrderItemRequest orderItem = orderRequest.getItems().get(i);
-            ProductEntity product = productMap.get(orderItem.getProductSeq());
-            int stock = product.getStock();
+            Integer stock = remainingStockMap.get(orderItem.getProductSeq());
 
             if (stock - orderItem.getQuantity() < 0) {
                 outOfErrors.add(new FieldErrorResponse("items[" + i + "].productSeq",
                         ErrorCode.OUT_OF_STOCK.getMessage()));
+            } else {
+                stock -= orderItem.getQuantity();
+                remainingStockMap.put(orderItem.getProductSeq(), stock);
             }
         }
 
