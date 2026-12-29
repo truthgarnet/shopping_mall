@@ -2,6 +2,7 @@ package com.truthgarnet.shopping.common;
 
 import java.util.List;
 
+import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
@@ -46,4 +47,20 @@ public class GlobalExceptionalHandler extends ResponseEntityExceptionHandler {
 
         return new ResponseEntity<>(fieldErrorResponse, errorCode.getHttpStatus());
     }
+
+    @Override
+    protected ResponseEntity<Object> handleExceptionInternal(Exception ex, @Nullable Object body, HttpHeaders headers, HttpStatusCode statusCode, WebRequest request) {
+        List<FieldErrorResponse> errors = List.of();
+        
+        ErrorCode errorCode = getErrorCode(statusCode);
+
+        ErrorResponse errorResponse = new ErrorResponse(errors, errorCode.getCode(), errorCode.getMessage());
+
+        return new ResponseEntity<>(errorResponse, statusCode);
+    }
+
+    private ErrorCode getErrorCode(HttpStatusCode statusCode) {
+        return statusCode.is4xxClientError() ?  ErrorCode.INVALID_INPUT : ErrorCode.INTERNAL_SERVER_ERROR;
+    }
+
 }
