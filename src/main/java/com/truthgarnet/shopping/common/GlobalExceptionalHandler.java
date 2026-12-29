@@ -60,6 +60,7 @@ public class GlobalExceptionalHandler extends ResponseEntityExceptionHandler {
     }
 
     private ErrorCode getErrorCode(HttpStatusCode statusCode) {
+        if (statusCode == HttpStatusCode.valueOf(404)) return ErrorCode.NOT_FOUND;
         return statusCode.is4xxClientError() ?  ErrorCode.INVALID_INPUT : ErrorCode.INTERNAL_SERVER_ERROR;
     }
 
