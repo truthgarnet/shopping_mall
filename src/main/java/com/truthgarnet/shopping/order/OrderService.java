@@ -129,4 +129,84 @@ public class OrderService {
         return new OrderResponse(saveOrder.getOrderSeq(), orderItemResponses, saveOrder.getStatus());
     }
 
+    @Transactional
+     public OrderResponse insertOrdersWithConditionalUpdate(OrderRequest orderRequest) {
+        // 0. '락 없이' product 조회
+        List<OrderItemRequest> items = orderRequest.getItems();
+        List<Long> productSeqs = items.stream().map(item -> (item.getProductSeq())).collect(Collectors.toList());
+
+        List<ProductEntity> products = productRepository.findAllById(productSeqs);
+
+        // 0-1. 상품이 없는 경우 로그 처리
+        Set<Long> existsSeqs = products.stream().map(ProductEntity::getProductSeq).collect(Collectors.toSet());
+
+        // 0-1-1. 존재하지 않는 상품 에러 처리
+        List<FieldErrorResponse> notFoundErrors = new ArrayList<>();
+        for (int i = 0; i < items.size(); i++) {
+            Long seq = items.get(i).getProductSeq();
+
+            if (!existsSeqs.contains(seq)) {
+                notFoundErrors.add(new FieldErrorResponse("items[" + i + "].productSeq",
+                        ErrorCode.PRODUCT_NOT_FOUND.getMessage()));
+            }
+        }
+
+        if (!notFoundErrors.isEmpty()) {
+            log.warn("상품이 존재하지 않는 Seqs: {}", notFoundErrors);
+            throw new CustomException(ErrorCode.PRODUCT_NOT_FOUND, notFoundErrors);
+        }
+
+        Map<Long, ProductEntity> productMap = products.stream()
+                .collect(Collectors.toMap(
+                        ProductEntity::getProductSeq, product -> product));
+
+        // 0-2. product 재고 검증
+        List<FieldErrorResponse> outOfErrors = new ArrayList<>();
+        for (int i = 0; i < orderRequest.getItems().size(); i++) {
+            OrderItemRequest orderItem = orderRequest.getItems().get(i);
+            
+            int success = productRepository.decreaseStock(orderItem.getProductSeq(), orderItem.getQuantity());
+            if (success == 0) {
+                outOfErrors.add(new FieldErrorResponse("items[" + i + "].productSeq",
+                    ErrorCode.OUT_OF_STOCK.getMessage()));
+            }
+        }
+
+        if (!outOfErrors.isEmpty()) {
+            throw new CustomException(ErrorCode.OUT_OF_STOCK, outOfErrors);
+        }
+
+   
+        // 1. order 생성
+        OrderEntity orderEntity = new OrderEntity();
+
+        orderEntity.setStatus(OrderStatus.PENDING);
+
+        LocalDateTime now = LocalDateTime.now();
+        orderEntity.setCreatedAt(now);
+
+        OrderEntity saveOrder = orderRepository.save(orderEntity);
+
+        // 2. orderItem 생성
+        List<OrderItemEntity> orderItems = new ArrayList<OrderItemEntity>();
+        for (OrderItemRequest item : orderRequest.getItems()) {
+            ProductEntity product = productMap.get(item.getProductSeq());
+            OrderItemEntity orderItem = new OrderItemEntity();
+
+            orderItem.setProductSeq(item.getProductSeq());
+            orderItem.setProductName(product.getProductName());
+            orderItem.setQuantity(item.getQuantity());
+            orderItem.setUnitPrice(product.getPrice());
+            orderItem.setOrderSeq(saveOrder.getOrderSeq());
+            orderItems.add(orderItem);
+        }
+        List<OrderItemEntity> orderItemEntity = orderItemRepository.saveAll(orderItems);
+
+        List<OrderItemResponse> orderItemResponses = orderItemEntity.stream()
+                .map(entity -> new OrderItemResponse(entity.getOrderItemSeq(), entity.getProductSeq(),
+                        entity.getQuantity(), entity.getUnitPrice()))
+                .collect(Collectors.toList());
+
+        return new OrderResponse(saveOrder.getOrderSeq(), orderItemResponses, saveOrder.getStatus());
+    }
 }
