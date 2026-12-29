@@ -44,6 +44,6 @@ public class GlobalExceptionalHandler extends ResponseEntityExceptionHandler {
 
         ErrorResponse fieldErrorResponse = new ErrorResponse(errors, errorCode.getCode(), errorCode.getMessage());
 
-        return new ResponseEntity<>(fieldErrorResponse, status);
+        return new ResponseEntity<>(fieldErrorResponse, errorCode.getHttpStatus());
     }
 }
