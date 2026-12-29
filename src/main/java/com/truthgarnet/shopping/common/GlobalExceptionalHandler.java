@@ -2,32 +2,23 @@ package com.truthgarnet.shopping.common;
 
 import java.util.List;
 
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.context.request.WebRequest;
+import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
 import lombok.extern.slf4j.Slf4j;
 
 @Slf4j 
 @RestControllerAdvice
-public class GlobalExceptionalHandler {
-
-    @ExceptionHandler(MethodArgumentNotValidException.class)
-    public ResponseEntity<ErrorResponse> handlerMethodArgumentNotValidException(MethodArgumentNotValidException e) {
-
-        List<FieldErrorResponse> error = e.getFieldErrors().stream()
-                .map(e1 -> new FieldErrorResponse(e1.getField(), e1.getDefaultMessage())).toList();
-
-        ErrorCode errorCode = ErrorCode.INVALID_INPUT;
-        ErrorResponse fieldErrorResponses = new ErrorResponse(error, errorCode.getCode(), errorCode.getMessage());
-
-        return new ResponseEntity<>(fieldErrorResponses, errorCode.getHttpStatus());
-    }
+public class GlobalExceptionalHandler extends ResponseEntityExceptionHandler {
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErrorResponse> handlerServerException(Exception e) {
-
         List<FieldErrorResponse> error = List.of();
 
         ErrorCode errorCode = ErrorCode.INTERNAL_SERVER_ERROR;
@@ -43,5 +34,16 @@ public class GlobalExceptionalHandler {
         ErrorResponse fieldErrorResponses = new ErrorResponse(e.getErrors(), e.getCode(), e.getMessage());
 
         return new ResponseEntity<>(fieldErrorResponses, e.getHttpStatus());
+    }
+
+    @Override
+    protected ResponseEntity<Object> handleMethodArgumentNotValid(MethodArgumentNotValidException ex, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+        List<FieldErrorResponse> errors = ex.getFieldErrors().stream().map(
+            fieldError -> new FieldErrorResponse(fieldError.getField(), fieldError.getDefaultMessage())).toList();
+        ErrorCode errorCode = ErrorCode.INVALID_INPUT;
+
+        ErrorResponse fieldErrorResponse = new ErrorResponse(errors, errorCode.getCode(), errorCode.getMessage());
+
+        return new ResponseEntity<>(fieldErrorResponse, status);
     }
 }
