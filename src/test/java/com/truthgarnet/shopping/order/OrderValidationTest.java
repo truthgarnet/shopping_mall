@@ -88,4 +88,22 @@ public class OrderValidationTest {
                 .extracting(FieldErrorResponse::getField)
                 .containsExactly("items[0].productSeq");
         }
+
+    @Test
+    void square_bracket_drop() throws Exception {
+        // given
+        String body = """
+                {"items": [{"productSeq": 1, "quantity": 5}}
+                """;
+
+        ErrorCode errorCode = ErrorCode.INVALID_INPUT;
+        
+        // when
+        mockMvc.perform(post("/orders").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(errorCode.getCode()))
+                .andExpect(jsonPath("$.message").value(errorCode.getMessage()));
+    }
+    
+        
 }
